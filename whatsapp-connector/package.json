@@ -1,0 +1,27 @@
+{
+  "name": "channelbridge-whatsapp-connector",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.2.4",
+    "pino": "9.6.0",
+    "qrcode": "1.5.4",
+    "whatsapp-web.js": "https://codeload.github.com/wwebjs/whatsapp-web.js/tar.gz/38eb45b2759450cc6fccb6a7a3f2cbc3bdb87db2"
+  },
+  "overrides": {
+    "minimatch": "11.0.19",
+    "whatsapp-web.js": {
+      "archiver": "8.0.0",
+      "puppeteer": "25.19.0",
+      "unzipper": "0.12.5"
+    }
+  }
+}

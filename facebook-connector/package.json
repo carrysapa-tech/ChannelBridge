@@ -1,0 +1,16 @@
+{
+  "name": "channelbridge-facebook-connector",
+  "version": "1.0.0",
+  "description": "Playwright-based Facebook Page watcher for ChannelBridge",
+  "private": true,
+  "scripts": {
+    "login": "node src/login-once.js",
+    "scrape": "node src/scrape.js",
+    "worker": "node src/worker.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "mysql2": "^3.11.0",
+    "playwright": "^1.48.0"
+  }
+}

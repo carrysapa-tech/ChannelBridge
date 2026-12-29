@@ -1,0 +1,4 @@
+Options -Indexes
+<FilesMatch "^(config(\.example)?\.php|database(_upgrade)?\.sql|cron\.php|\.env(\..*)?|.*\.(md|txt|log|zip|bat))$">
+  Require all denied
+</FilesMatch>

@@ -1,0 +1,41 @@
+<?php
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/app/bootstrap.php';
+require_login();
+
+header('Content-Type: application/json; charset=utf-8');
+
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+    http_response_code(405);
+    echo json_encode(['ok' => false, 'error' => 'Method not allowed']);
+    exit;
+}
+
+$limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 20;
+$limit = max(1, min(100, $limit));
+
+try {
+    $stmt = $pdo->prepare(
+        'SELECT id, post_id, page_url, content_text, image_url, scraped_at
+         FROM fb_posts
+         WHERE is_seed = 0
+         ORDER BY id DESC
+         LIMIT ?'
+    );
+    $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    $posts = $stmt->fetchAll();
+
+    echo json_encode([
+        'ok' => true,
+        'count' => count($posts),
+        'posts' => $posts,
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo json_encode([
+        'ok' => false,
+        'error' => 'Failed to load Facebook posts.',
+    ]);
+}

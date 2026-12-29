@@ -1,0 +1,13 @@
+/config.php
+/whatsapp-connector/.env
+/whatsapp-connector/node_modules/
+/whatsapp-connector/logs/
+/whatsapp-connector/connector.pid
+/storage/media/
+/storage/whatsapp-auth/
+
+/facebook-connector/.env
+/facebook-connector/fb-state.json
+/facebook-connector/node_modules/
+/facebook-connector/logs/
+/facebook-connector/connector.pid

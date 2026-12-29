@@ -1,0 +1,48 @@
+name: Facebook Page Watcher
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        working-directory: facebook-connector
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: facebook-connector
+        run: npx playwright install chromium --with-deps
+
+      - name: Restore Facebook session state
+        working-directory: facebook-connector
+        env:
+          FB_STATE_JSON: ${{ secrets.FB_STATE_JSON }}
+        run: |
+          if [ -z "$FB_STATE_JSON" ]; then
+            echo "ERROR: FB_STATE_JSON secret is not set."
+            exit 1
+          fi
+          printf '%s' "$FB_STATE_JSON" > fb-state.json
+
+      - name: Run Facebook scraper once
+        working-directory: facebook-connector
+        env:
+          FB_PAGE_URL: ${{ secrets.FB_PAGE_URL }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+        run: node src/run-once.js

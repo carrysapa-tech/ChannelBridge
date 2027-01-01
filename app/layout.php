@@ -28,6 +28,7 @@ function page_header(string $title): void {
             ['Dashboard', 'index.php', 'dashboard'],
             ['WhatsApp workspace', 'whatsapp.php', 'whatsapp'],
             ['Facebook watcher', 'facebook-watcher.php', 'sources'],
+            ['AI Check', 'ai-check.php', 'shield'],
             ['Publishing history', 'history.php', 'history'],
         ],
         'Channel setup' => [
@@ -250,15 +251,44 @@ function page_header(string $title): void {
       .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .hero { align-items: center; }
     }
+    .mobile-menu-btn { display: none; align-items: center; justify-content: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); cursor: pointer; }
+    .mobile-brand { display: none; align-items: center; gap: 8px; color: var(--ink); font-size: 16px; font-weight: 780; letter-spacing: -.3px; }
+    .mobile-brand .brand-mark { width: 28px; height: 28px; border-radius: 8px; font-size: 13px; }
+    .sidebar-close-btn { display: none; margin-left: auto; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid rgba(255,255,255,.15); border-radius: 8px; background: rgba(255,255,255,.06); color: #eef3ff; cursor: pointer; font-size: 18px; line-height: 1; }
+    .sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(16, 27, 50, .48); backdrop-filter: blur(2px); z-index: 40; }
+    @media (max-width: 900px) {
+      html, body { overflow-x: hidden; max-width: 100%; }
+      .app-shell { grid-template-columns: 1fr; max-width: 100%; overflow-x: hidden; }
+      .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 272px; max-width: 85vw; height: 100dvh; overflow-y: auto; overflow-x: hidden; z-index: 50; transform: translateX(-100%); transition: transform .22s cubic-bezier(.4, 0, .2, 1); box-shadow: 12px 0 32px rgba(10, 18, 35, .28); }
+      .sidebar * { max-width: 100%; }
+      .main-nav { display: grid; grid-auto-flow: row; grid-template-columns: 1fr; overflow-x: visible; }
+      .sidebar.is-open { transform: translateX(0); }
+      .sidebar-backdrop.is-open { display: block; }
+      .sidebar-close-btn { display: inline-flex; }
+      .mobile-menu-btn { display: inline-flex; }
+      .mobile-brand { display: inline-flex; }
+      .topbar { position: sticky; top: 0; z-index: 30; min-height: 58px; padding: 0 16px; background: rgba(255,255,255,.94); backdrop-filter: blur(8px); }
+      .topbar-kicker, .topbar-tag { display: none; }
+      .page-content { padding: 18px 16px 32px; }
+      .hero { flex-direction: column; padding: 20px; gap: 14px; }
+      .dashboard-metrics, .steps, .status-strip { grid-template-columns: 1fr; }
+      .table th, .table td { padding: 8px 6px; font-size: 12px; word-break: break-word; }
+      .fb-config-form { flex-direction: column; align-items: stretch; }
+      .fb-field, .fb-field.small { flex: 1 1 auto; }
+    }
     @media (prefers-reduced-motion: reduce) {
       *, *:before, *:after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
   </style>
 </head>
 <body>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
   <div class="app-shell<?=$isLoggedIn ? '' : ' logged-out'?>">
-    <aside class="sidebar">
-      <a class="brand" href="index.php"><span class="brand-mark">C</span><span class="brand-name">Channel<span>Bridge</span></span></a>
+    <aside class="sidebar" id="app-sidebar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <a class="brand" href="index.php"><span class="brand-mark">C</span><span class="brand-name">Channel<span>Bridge</span></span></a>
+        <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Close menu">&times;</button>
+      </div>
       <div class="sidebar-caption">Content operations</div>
       <?php if ($isLoggedIn): ?>
         <?php foreach ($navigation as $group => $items): ?>
@@ -278,9 +308,34 @@ function page_header(string $title): void {
     </aside>
     <div class="main-area">
       <header class="topbar">
-        <div class="topbar-kicker">Operations workspace</div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <?php if ($isLoggedIn): ?>
+            <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open menu">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+          <?php endif; ?>
+          <a class="mobile-brand" href="index.php"><span class="brand-mark">C</span><span>ChannelBridge</span></a>
+          <div class="topbar-kicker">Operations workspace</div>
+        </div>
         <div class="topbar-tag"><span class="topbar-dot"></span> WhatsApp-first workspace</div>
       </header>
+      <script>
+        (function () {
+          var btn = document.getElementById('mobile-menu-btn');
+          var closeBtn = document.getElementById('sidebar-close-btn');
+          var sidebar = document.getElementById('app-sidebar');
+          var backdrop = document.getElementById('sidebar-backdrop');
+          if (!btn || !sidebar || !backdrop) return;
+          function toggle(open) {
+            sidebar.classList.toggle('is-open', open);
+            backdrop.classList.toggle('is-open', open);
+          }
+          btn.addEventListener('click', function () { toggle(!sidebar.classList.contains('is-open')); });
+          if (closeBtn) closeBtn.addEventListener('click', function () { toggle(false); });
+          backdrop.addEventListener('click', function () { toggle(false); });
+          document.addEventListener('keydown', function (e) { if (e.key === 'Escape') toggle(false); });
+        })();
+      </script>
       <main class="page-content">
 <?php
 }
@@ -325,6 +380,24 @@ function render_fb_posts_section(PDO $pdo, int $limit = 10): void {
     $isRunning = is_file($pidFile) && trim((string)file_get_contents($pidFile)) !== '';
     $flash = $_SESSION['fb_flash'] ?? null;
     unset($_SESSION['fb_flash']);
+
+    $destinations = $pdo->query(
+        "SELECT id, name FROM destinations WHERE destination_type='whatsapp_channel' AND enabled=1 ORDER BY name"
+    )->fetchAll();
+    $watchedPages = $pdo->query(
+        "SELECT s.id, s.name, s.external_id AS page_url, d.name AS destination_name
+         FROM sources s
+         LEFT JOIN source_destination_routes r ON r.source_id = s.id AND r.enabled = 1
+         LEFT JOIN destinations d ON d.id = r.destination_id
+         WHERE s.source_type = 'facebook_page' AND s.enabled = 1
+         ORDER BY s.id DESC"
+    )->fetchAll();
+
+    $aiRows = $pdo->query(
+        "SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('ai_dedupe_enabled', 'ai_gemini_keys')"
+    )->fetchAll(PDO::FETCH_KEY_PAIR);
+    $aiEnabled = ($aiRows['ai_dedupe_enabled'] ?? '0') === '1';
+    $aiKeys = (string)($aiRows['ai_gemini_keys'] ?? '');
     ?>
 <style>
   .fb-controls { display: grid; gap: 12px; margin: 14px 0 18px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
@@ -376,22 +449,64 @@ function render_fb_posts_section(PDO $pdo, int $limit = 10): void {
           <input type="hidden" name="action" value="stop">
           <button class="btn" type="submit">Stop watcher</button>
         </form>
+        <form method="post" action="api/fb-control.php" style="margin:0" onsubmit="return confirm('Clear all fetched Facebook posts?');">
+          <input type="hidden" name="csrf" value="<?=h(csrf_token())?>">
+          <input type="hidden" name="action" value="clear">
+          <button class="btn" type="submit">Clear fetched</button>
+        </form>
       </div>
     </div>
 
     <form class="fb-config-form" method="post" action="api/fb-control.php">
       <input type="hidden" name="csrf" value="<?=h(csrf_token())?>">
-      <input type="hidden" name="action" value="save_config">
+      <input type="hidden" name="action" value="add_page">
+      <div class="fb-field" style="flex:0 0 180px;">
+        <label for="fb_page_name">Page label</label>
+        <input id="fb_page_name" name="fb_page_name" type="text" placeholder="e.g. Fabrizio Romano">
+      </div>
       <div class="fb-field">
         <label for="fb_page_url">Facebook Page URL</label>
-        <input id="fb_page_url" name="fb_page_url" type="url" required value="<?=h($fbPageUrl)?>">
+        <input id="fb_page_url" name="fb_page_url" type="url" required placeholder="https://www.facebook.com/...">
       </div>
-      <div class="fb-field small">
-        <label for="poll_seconds">Poll (seconds)</label>
-        <input id="poll_seconds" name="poll_seconds" type="number" min="15" max="86400" required value="<?=h($pollSeconds)?>">
+      <div class="fb-field">
+        <label for="destination_id">Post to WhatsApp channel</label>
+        <select id="destination_id" name="destination_id" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);">
+          <option value="0">-- Select destination --</option>
+          <?php foreach ($destinations as $dest): ?>
+            <option value="<?=h((string)$dest['id'])?>"><?=h($dest['name'])?></option>
+          <?php endforeach; ?>
+        </select>
       </div>
-      <button class="btn" type="submit">Save settings</button>
+      <button class="btn primary" type="submit">Add Page</button>
     </form>
+
+    <?php if ($watchedPages): ?>
+      <table class="table" style="margin-top:8px;">
+        <thead>
+          <tr><th>Page</th><th>URL</th><th>WhatsApp Destination</th><th style="text-align:right;">Action</th></tr>
+        </thead>
+        <tbody>
+          <?php foreach ($watchedPages as $wp): ?>
+            <tr>
+              <td><strong><?=h($wp['name'])?></strong></td>
+              <td><a href="<?=h($wp['page_url'])?>" target="_blank" rel="noopener"><?=h($wp['page_url'])?></a></td>
+              <td><?=h($wp['destination_name'] ?: 'Not routed')?></td>
+              <td style="text-align:right;">
+                <form method="post" action="api/fb-control.php" style="margin:0;display:inline;" onsubmit="return confirm('Remove this Facebook Page?');">
+                  <input type="hidden" name="csrf" value="<?=h(csrf_token())?>">
+                  <input type="hidden" name="action" value="remove_page">
+                  <input type="hidden" name="source_id" value="<?=h((string)$wp['id'])?>">
+                  <button class="btn" type="submit">Remove</button>
+                </form>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    <?php else: ?>
+      <div class="empty-state">No Facebook Pages added yet. Add one above to start watching.</div>
+    <?php endif; ?>
+
   </div>
   <?php if ($error !== null): ?>
     <p class="muted"><?=h($error)?></p>

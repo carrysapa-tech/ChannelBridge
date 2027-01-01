@@ -185,3 +185,10 @@ CREATE TABLE IF NOT EXISTS fb_posts (
   UNIQUE KEY uq_fb_posts_post_id (post_id),
   KEY idx_fb_posts_scraped_at (scraped_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS fb_pages (
+  page_id       VARCHAR(64)  PRIMARY KEY,
+  page_url      VARCHAR(255) NOT NULL,
+  baseline_time BIGINT       NOT NULL DEFAULT 0,
+  seeded_at     DATETIME     NULL
+);

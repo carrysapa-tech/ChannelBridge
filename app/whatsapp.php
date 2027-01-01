@@ -493,13 +493,71 @@ function whatsapp_import_post(PDO $pdo, array $data): array {
             $routes->execute([$sourceId, $sourceId]);
             $insertQueued = $pdo->prepare("INSERT IGNORE INTO publishing_queue(post_id,destination_id,status) VALUES(?,?,'queued')");
             $insertSkipped = $pdo->prepare("INSERT IGNORE INTO publishing_queue(post_id,destination_id,status,last_error) VALUES(?,?,'skipped',?)");
+function whatsapp_ai_is_duplicate(PDO $pdo, string $newText, int $excludePostId): bool {
+    if (trim($newText) === '' || !function_exists('curl_init')) return false;
+    if (whatsapp_setting($pdo, 'ai_dedupe_wa_enabled', '0') !== '1') return false;
+
+    $rawKeys = whatsapp_setting($pdo, 'ai_gemini_keys', '');
+    $keys = array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $rawKeys) ?: [])));
+    if (!$keys) return false;
+
+    $stmt = $pdo->prepare(
+        "SELECT content_text FROM posts
+         WHERE id <> ? AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+           AND content_text IS NOT NULL AND content_text <> ''
+         ORDER BY id DESC LIMIT 30"
+    );
+    $stmt->execute([$excludePostId]);
+    $recent = $stmt->fetchAll(PDO::FETCH_COLUMN);
+    if (!$recent) return false;
+
+    $list = [];
+    foreach ($recent as $i => $t) {
+        $list[] = ($i + 1) . '. ' . mb_substr((string)$t, 0, 300);
+    }
+    $prompt = "Compare the NEW POST against the RECENT POSTS from the last 24 hours.\n"
+        . "If the NEW POST reports the exact same news, event, or fact (even with different grammar or wording) as any recent post with >= 90% certainty, reply ONLY: DUPLICATE\n"
+        . "If it is a new event, a scoreline update (e.g. 1-0 vs 2-0), or a different story, reply ONLY: NEW\n\n"
+        . "NEW POST:\n" . mb_substr($newText, 0, 500) . "\n\nRECENT POSTS:\n" . implode("\n", $list);
+
+    shuffle($keys);
+    $payload = json_encode([
+        'contents' => [['parts' => [['text' => $prompt]]]],
+        'generationConfig' => ['temperature' => 0, 'maxOutputTokens' => 10],
+    ]);
+
+    foreach ($keys as $apiKey) {
+        $ch = curl_init('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' . rawurlencode($apiKey));
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $payload,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 8,
+        ]);
+        $body = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($body !== false && $code >= 200 && $code < 300) {
+            $data = json_decode($body, true);
+            $reply = strtoupper(trim((string)($data['candidates'][0]['content']['parts'][0]['text'] ?? '')));
+            return str_contains($reply, 'DUPLICATE');
+        }
+    }
+    return false;
+}
+
             $similarityText = whatsapp_post_text_for_similarity($text, $pollData, $contentType);
+            $aiDuplicate = whatsapp_ai_is_duplicate($pdo, $similarityText, $postId);
             foreach ($routes as $route) {
                 $destinationId = (int)$route['id'];
                 $duplicatePostId = whatsapp_find_cross_source_duplicate($pdo, $destinationId, $sourceId, $similarityText);
                 if ($duplicatePostId !== null) {
                     $reason = 'Near-duplicate of post #'.$duplicatePostId.' from another source within 24 hours.';
                     $insertSkipped->execute([$postId, $destinationId, $reason]);
+                    $duplicateDestinations += $insertSkipped->rowCount() > 0 ? 1 : 0;
+                } elseif ($aiDuplicate) {
+                    $insertSkipped->execute([$postId, $destinationId, 'AI detected near-duplicate within 24 hours.']);
                     $duplicateDestinations += $insertSkipped->rowCount() > 0 ? 1 : 0;
                 } else {
                     $insertQueued->execute([$postId, $destinationId]);
@@ -582,6 +640,20 @@ function whatsapp_claim_publications(PDO $pdo): array {
                 $row['poll'] = json_decode((string)$row['content_data'], true, 16, JSON_THROW_ON_ERROR);
                 if (!is_array($row['poll']) || !isset($row['poll']['name'], $row['poll']['values'])) {
                     throw new RuntimeException('Queued poll data is invalid.');
+                }
+            } elseif ($row['content_type'] === 'album') {
+                $albumPaths = json_decode((string)$row['content_data'], true, 16, JSON_THROW_ON_ERROR);
+                if (!is_array($albumPaths) || count($albumPaths) < 2 || count($albumPaths) > 10) {
+                    throw new RuntimeException('Queued album data is invalid.');
+                }
+                $row['albumMediaBase64'] = [];
+                foreach ($albumPaths as $albumPath) {
+                    if (!is_string($albumPath)) throw new RuntimeException('Queued album media path is invalid.');
+                    $mediaPath = whatsapp_media_path($albumPath);
+                    if (!$mediaPath) throw new RuntimeException('Queued album media path is invalid.');
+                    $bytes = file_get_contents($mediaPath);
+                    if ($bytes === false) throw new RuntimeException('Queued album media could not be read.');
+                    $row['albumMediaBase64'][] = base64_encode($bytes);
                 }
             }
             unset($row['content_data']);

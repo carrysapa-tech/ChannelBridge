@@ -51,3 +51,17 @@ If Facebook invalidates your session cookies or challenges the account:
 - **DOM changes**: Facebook's markup changes periodically; if posts stop appearing, inspect `facebook-connector/src/scrape.js` selectors.
 - **Rate limits**: Polling too frequently (e.g. under 60 seconds) increases the chance of session challenges.
 - **No Graph API**: This connector uses browser automation only and does not require a Facebook App or Graph API token.
+
+## Why only new posts are stored
+
+On the first run for a Page, `worker.js` records the newest `creation_time` in `fb_pages.baseline_time` without saving any posts. On every subsequent poll, only posts with `creation_time > baseline_time` (strictly greater, never `>=`) are saved to `fb_posts`, and `baseline_time` is advanced to the newest saved post's timestamp. This ensures old posts and previously seen posts are never re-saved.
+
+## If the filter rejects everything
+
+`scrape.js` logs up to 20 rejected posts per run at debug level with:
+`[reject] id=<post_id> owner=<owner_id> permalink=<permalink_url>`
+
+If all posts are rejected:
+1. Check `FB_PAGE_ID` in `facebook-connector/.env` — set it to the numeric Page ID shown in `owner=...` or in your Page's URL.
+2. Confirm `FB_PAGE_URL` matches the Page slug/ID in `permalink=...`.
+3. Only `pfbid...` posts with a `creation_time` pass `isRealPost()`.

@@ -180,6 +180,7 @@ $verifiedDestinationCount = count(array_filter($destinations, static fn(array $d
     && !empty($destination['channel_jid'])
 ));
 $connectionStatus = (string)($connection['status'] ?? 'disconnected');
+$connectionHasSession = $connectionStatus !== 'disconnected';
 $connectionClass = $connectionStatus === 'connected' ? 'is-connected' : (in_array($connectionStatus, ['waiting_qr', 'connecting'], true) ? 'is-warning' : '');
 
 require __DIR__.'/app/layout.php';
@@ -209,9 +210,10 @@ page_header('WhatsApp Integration');
 <div class="panel whatsapp-panel" id="account">
   <div class="panel-heading"><div><h2>1. Link your WhatsApp account</h2><p class="panel-subtitle">Pair the account that will monitor sources and publish approved posts.</p>
   <p><span class="pill <?=h($connectionStatus)?>"><?=h(str_replace('_', ' ', $connectionStatus))?></span> <?=h($connection['account_name']??'No account connected')?> <?=!empty($connection['account_jid'])?'· '.h($connection['account_jid']):''?></p></div>
-  <form method="post"><input type="hidden" name="csrf" value="<?=h(csrf_token())?>"><input type="hidden" name="action" value="connection"><input type="hidden" name="operation" value="<?=$connectionStatus==='connected'?'disconnect':'connect'?>"><button class="btn <?=$connectionStatus==='connected'?'':'primary'?>"><?= $connectionStatus==='connected'?'Disconnect and remove session':'Connect / show QR' ?></button></form></div>
+  <form method="post"><input type="hidden" name="csrf" value="<?=h(csrf_token())?>"><input type="hidden" name="action" value="connection"><input type="hidden" name="operation" value="<?=$connectionHasSession?'disconnect':'connect'?>"><button class="btn <?=$connectionHasSession?'':'primary'?>"><?= $connectionHasSession?'Disconnect and remove session':'Connect / show QR' ?></button></form></div>
   <?php if(!empty($connectorStatus['qrDataUrl']) && ($connection['status']??'')==='waiting_qr' && preg_match('~^data:image/png;base64,[a-zA-Z0-9+/=]+$~',$connectorStatus['qrDataUrl'])):?>
     <p>On your dedicated account, open <b>WhatsApp → Linked devices → Link a device</b>, then scan this code.</p><img class="connector-qr" alt="WhatsApp pairing QR code" width="280" height="280" src="<?=h($connectorStatus['qrDataUrl'])?>">
+    <p class="muted">If this QR has expired, disconnect and remove the session above, then connect again to request a fresh code.</p>
   <?php elseif(isset($connectorError)):?><p class="bad">Connector unavailable: <?=h($connectorError)?></p>
   <?php elseif(($connection['status']??'')==='connected'):?><p class="ok">Connected. Pairing never publishes automatically.</p><?php endif;?>
   <div class="status-strip">

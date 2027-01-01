@@ -377,12 +377,13 @@ export class BaileysService {
     return { id: metadata.id, name: metadata.name, note: 'Metadata is verified; publishing rights require an acknowledged test post.' };
   }
 
-  async sendAndConfirm(jid, content) {
+  async sendAndConfirm(jid, content, options = {}) {
     if (!this.socket?.user) throw new Error('WhatsApp is not connected.');
-    const sent = await this.socket.sendMessage(jid, content);
+    const sent = await this.socket.sendMessage(jid, content, options);
     if (!sent?.key?.id) throw new Error('WhatsApp did not return a message identifier; delivery is uncertain.');
-    if (sent.key.server_id) return { serverId: String(sent.key.server_id) };
-    return this.waitForAck(sent.key.id);
+    if (sent.key.server_id) return { serverId: String(sent.key.server_id), key: sent.key };
+    const ack = await this.waitForAck(sent.key.id);
+    return { serverId: String(ack.serverId), key: sent.key };
   }
 
   async testPublish(destinationId, text) {
@@ -655,6 +656,41 @@ export class BaileysService {
           values: item.poll.values,
           selectableCount: Number(item.poll.selectableCount) || 0,
         };
+      } else if (item.content_type === 'album' && Array.isArray(item.albumMediaBase64) && item.albumMediaBase64.length >= 2) {
+        const images = item.albumMediaBase64.map((base64) => Buffer.from(base64, 'base64'));
+        const album = await this.sendAndConfirm(item.channel_jid, {
+          album: {
+            expectedImageCount: images.length,
+            expectedVideoCount: 0,
+          },
+        });
+        const parent = album.key;
+        for (let i = 0; i < images.length; i += 1) {
+          const child = {
+            image: images[i],
+            association: {
+              type: 'MEDIA_ALBUM',
+              parent,
+            },
+          };
+          if (i === 0 && item.content_text) child.caption = item.content_text;
+          const childSent = await this.socket.sendMessage(item.channel_jid, child);
+          if (!childSent?.key?.id) {
+            throw new Error('WhatsApp did not accept an album image; the album is incomplete.');
+          }
+        }
+        try {
+          await callPhp(this.config.phpApiUrl, this.config.secret, {
+            action: 'publish-result',
+            queueId: Number(item.queue_id),
+            lockToken: item.lockToken,
+            success: true,
+            serverId: album.serverId,
+          });
+        } catch (error) {
+          this.log('error', `WhatsApp acknowledged album queue item ${item.queue_id} as ${album.serverId}, but ChannelBridge could not record it: ${safeError(error)}`);
+        }
+        return;
       } else if (item.content_type === 'text' || item.content_type === 'link') {
         content.text = item.content_text || '';
       } else {

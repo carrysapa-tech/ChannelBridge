@@ -12,12 +12,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     exit;
 }
 
-$limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 20;
-$limit = max(1, min(100, $limit));
+$limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 50;
+$limit = max(1, min(50, $limit));
 
 try {
     $stmt = $pdo->prepare(
-        'SELECT id, post_id, page_url, content_text, image_url, scraped_at
+        'SELECT id, post_id, page_url, content_text, image_url, published_at, scraped_at
          FROM fb_posts
          WHERE is_seed = 0
          ORDER BY id DESC
@@ -25,7 +25,19 @@ try {
     );
     $stmt->bindValue(1, $limit, PDO::PARAM_INT);
     $stmt->execute();
-    $posts = $stmt->fetchAll();
+    $rows = $stmt->fetchAll();
+
+    $posts = array_map(static function (array $row): array {
+        return [
+            'id' => (int)$row['id'],
+            'post_id' => h($row['post_id']),
+            'page_url' => h($row['page_url']),
+            'content_text' => h($row['content_text'] ?? ''),
+            'image_url' => (string)($row['image_url'] ?? ''),
+            'published_at' => h($row['published_at'] ?? ''),
+            'scraped_at' => h($row['scraped_at'] ?? ''),
+        ];
+    }, $rows);
 
     echo json_encode([
         'ok' => true,
